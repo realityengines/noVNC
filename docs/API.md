@@ -280,7 +280,10 @@ The `disconnect` event is fired when the connection has been
 terminated. The `detail` property is an `Object` that contains the
 property `clean`. `clean` is a `boolean` indicating if the termination
 was clean or not. In the event of an unexpected termination or an error
-`clean` will be set to false.
+`clean` will be set to false. `code` and `reason` carry the WebSocket
+close code (a `number`, or `null` when the socket did not close) and
+reason (a `DOMString`) of the connection, so a server that closes the
+socket with an application code (4000-4999) can tell the page why.
 
 #### securityfailure
 

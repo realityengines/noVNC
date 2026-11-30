@@ -22,6 +22,13 @@ const PAGE_TITLE = "noVNC";
 
 const LINGUAS = ["cs", "de", "el", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "sv", "tr", "zh_CN", "zh_TW"];
 
+// The close code the Abacus computer relay (cluster_proxy/chatllm_computer_vnc.py, COMPUTER_STOPPED_CLOSE_CODE) ends
+// the handshake with when the computer is stopped. The page then says so instead of "Connecting..." and backs off:
+// each retry doubles the reconnect delay up to STOPPED_RECONNECT_MAX_DELAY, so a tab left on a stopped computer
+// asks about once a minute, and still picks the computer up within that minute when it starts again.
+const COMPUTER_STOPPED_CLOSE_CODE = 4409;
+const STOPPED_RECONNECT_MAX_DELAY = 60000;
+
 const UI = {
 
     customSettings: {},
@@ -45,6 +52,7 @@ const UI = {
     inhibitReconnect: true,
     reconnectCallback: null,
     reconnectPassword: null,
+    stoppedReconnectAttempts: 0,
 
     async start(options={}) {
         UI.customSettings = options.settings || {};
@@ -404,6 +412,7 @@ const UI = {
         document.documentElement.classList.remove("noVNC_connected");
         document.documentElement.classList.remove("noVNC_disconnecting");
         document.documentElement.classList.remove("noVNC_reconnecting");
+        document.documentElement.classList.remove("noVNC_computer_stopped");
 
         const transitionElem = document.getElementById("noVNC_transition_text");
         switch (state) {
@@ -425,6 +434,10 @@ const UI = {
             case 'reconnecting':
                 transitionElem.textContent = _("Connecting...");//Reconnecting state changed to Connecting
                 document.documentElement.classList.add("noVNC_reconnecting");
+                break;
+            case 'computer_stopped':
+                transitionElem.textContent = _("The computer is stopped. The screen reconnects when it starts again.");
+                document.documentElement.classList.add("noVNC_computer_stopped");
                 break;
             default:
                 Log.Error("Invalid visual state: " + state);
@@ -1047,7 +1060,8 @@ const UI = {
 
         UI.closeConnectPanel();
 
-        UI.updateVisualState('connecting');
+        // A retry on a stopped computer keeps its screen up rather than flashing "Connecting..." once a minute
+        UI.updateVisualState(UI.stoppedReconnectAttempts > 0 ? 'computer_stopped' : 'connecting');
 
         let url;
 
@@ -1142,6 +1156,7 @@ const UI = {
     connectFinished(e) {
         UI.connected = true;
         UI.inhibitReconnect = false;
+        UI.stoppedReconnectAttempts = 0;
 
         let msg;
         if (UI.getSetting('encrypt')) {
@@ -1178,11 +1193,23 @@ const UI = {
                 }
             }
         }
-        // If reconnecting is allowed process it now
-        if (UI.getSetting('reconnect', false) === true && !UI.inhibitReconnect) {
-            UI.updateVisualState('reconnecting');
+        // If reconnecting is allowed process it now. A stopped computer is retried even before a first connection
+        // (inhibitReconnect): a page opened on one would otherwise sit on the Connect button for good.
+        const stopped = e.detail.code === COMPUTER_STOPPED_CLOSE_CODE;
+        if (UI.getSetting('reconnect', false) === true && (stopped || !UI.inhibitReconnect)) {
+            let delay = parseInt(UI.getSetting('reconnect_delay'));
+            if (stopped) {
+                UI.inhibitReconnect = false;
+                UI.updateVisualState('computer_stopped');
+                // Doubling with jitter: the tabs a stop leaves behind do not retry in step
+                delay = Math.min(delay * 2 ** UI.stoppedReconnectAttempts, STOPPED_RECONNECT_MAX_DELAY);
+                delay = Math.round(delay * (0.75 + Math.random() * 0.5));
+                UI.stoppedReconnectAttempts++;
+            } else {
+                UI.updateVisualState('reconnecting');
+                UI.stoppedReconnectAttempts = 0;
+            }
 
-            const delay = parseInt(UI.getSetting('reconnect_delay'));
             UI.reconnectCallback = setTimeout(UI.reconnect, delay);
             return;
         } else {
