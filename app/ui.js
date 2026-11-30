@@ -22,10 +22,10 @@ const PAGE_TITLE = "noVNC";
 
 const LINGUAS = ["cs", "de", "el", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt_BR", "ru", "sv", "tr", "zh_CN", "zh_TW"];
 
-// The close code the Abacus computer relay (cluster_proxy/chatllm_computer_vnc.py, COMPUTER_STOPPED_CLOSE_CODE) ends
-// the handshake with when the computer is stopped. The page then says so instead of "Connecting..." and backs off:
-// each retry doubles the reconnect delay up to STOPPED_RECONNECT_MAX_DELAY, so a tab left on a stopped computer
-// asks about once a minute, and still picks the computer up within that minute when it starts again.
+// The application close code the relay in front of the computer ends the handshake with when the computer is
+// stopped. The page then says so instead of "Connecting..." and backs off: each retry doubles the reconnect delay
+// up to STOPPED_RECONNECT_MAX_DELAY, so a tab left on a stopped computer asks about once a minute, and still picks
+// the computer up within that minute when it starts again.
 const COMPUTER_STOPPED_CLOSE_CODE = 4409;
 const STOPPED_RECONNECT_MAX_DELAY = 60000;
 
