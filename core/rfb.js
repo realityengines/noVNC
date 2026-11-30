@@ -126,6 +126,10 @@ export default class RFB extends EventTargetMixin {
         this._rfbInitState = '';
         this._rfbAuthScheme = -1;
         this._rfbCleanDisconnect = true;
+        // The websocket close code and reason of the last close, for the "disconnect" event: a relay closing
+        // right after the handshake says why in them (an application code, 4000-4999).
+        this._rfbCloseCode = null;
+        this._rfbCloseReason = '';
         this._rfbRSAAESAuthenticationState = null;
 
         // Server capabilities
@@ -658,6 +662,8 @@ export default class RFB extends EventTargetMixin {
 
     _socketClose(e) {
         Log.Debug("WebSocket on-close event");
+        this._rfbCloseCode = e.code || null;
+        this._rfbCloseReason = e.reason || '';
         let msg = "";
         if (e.code) {
             msg = "(code: " + e.code;
@@ -930,7 +936,9 @@ export default class RFB extends EventTargetMixin {
             case 'disconnected':
                 this.dispatchEvent(new CustomEvent(
                     "disconnect", { detail:
-                                    { clean: this._rfbCleanDisconnect } }));
+                                    { clean: this._rfbCleanDisconnect,
+                                      code: this._rfbCloseCode,
+                                      reason: this._rfbCloseReason } }));
                 break;
         }
     }
