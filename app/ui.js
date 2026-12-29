@@ -276,6 +276,9 @@ const UI = {
 
         document.documentElement
             .addEventListener('mousedown', UI.keepVirtualKeyboard, true);
+        // Capture: the screen's gesture events don't bubble.
+        document.getElementById('noVNC_container')
+            .addEventListener('gesturestart', UI.tapShowsVirtualKeyboard, true);
 
         document.getElementById("noVNC_control_bar")
             .addEventListener('touchstart', UI.activateControlbar);
@@ -1502,7 +1505,8 @@ const UI = {
 
         if (document.activeElement == input) return;
 
-        //input.focus();
+        // Only on a touch device, from a tap: the one way to raise its on-screen keyboard.
+        input.focus();
 
         try {
             const l = input.value.length;
@@ -1521,6 +1525,13 @@ const UI = {
         if (document.activeElement != input) return;
 
         input.blur();
+    },
+
+    // A tap on the screen (a field in the remote page) raises the keyboard: the screen canvas takes
+    // focus, but a canvas never opens it. Dispatched inside touchend, so the focus counts as the user's.
+    tapShowsVirtualKeyboard(event) {
+        if (event.detail.type !== 'onetap' || !UI.rfb || UI.rfb.viewOnly) return;
+        UI.showVirtualKeyboard();
     },
 
     toggleVirtualKeyboard() {
@@ -1744,7 +1755,7 @@ const UI = {
         // element instead.
         if (document.getElementById('noVNC_keyboard_button')
             .classList.contains("noVNC_selected")) {
-            //document.getElementById('noVNC_keyboardinput').focus();
+            document.getElementById('noVNC_keyboardinput').focus();
         } else {
             //UI.rfb.focus();
         }
